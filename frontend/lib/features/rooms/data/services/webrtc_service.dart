@@ -24,15 +24,16 @@ class WebRTCService {
   
   // Connection State
   RTCIceConnectionState _connectionState = RTCIceConnectionState.RTCIceConnectionStateNew;
+  // ignore: unused_field
   RTCPeerConnectionState _peerState = RTCPeerConnectionState.RTCPeerConnectionStateNew;
   bool _isConnected = false;
   bool _isReconnecting = false;
-  DateTime? _lastConnectionTime;
   int _reconnectAttempts = 0;
   final int _maxReconnectAttempts = 3;
+  // ignore: unused_field
+  DateTime _lastConnectionTime = DateTime.now();
   
   // Connection Quality Stats
-  Map<String, dynamic>? _stats;
   int _bytesReceived = 0;
   int _packetsLost = 0;
   double _currentBitrate = 0;

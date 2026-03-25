@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'content_hub_service.dart';
 
 /// WebRTC service for content-based P2P (NOT room-based)
 /// Used for sharing video content between peers watching the same video
 /// No synchronization - each peer watches independently
+/// Integrated with ContentHubService for load balancing and server fallback
 class ContentWebRTCService {
+  final ContentHubService? hubService;
+  
   // WebRTC peer connections (peerId -> connection)
   final Map<String, RTCPeerConnection> _peerConnections = {};
   
@@ -18,6 +22,12 @@ class ContentWebRTCService {
   // Pending ICE candidates (peerId -> list of candidate strings)
   final Map<String, List<String>> _pendingCandidates = {};
   
+  // Backoff policy from server (default values if not retrieved)
+  int _backoffInitialMs = 200;
+  double _backoffMultiplier = 2.0;
+  int _backoffMaxMs = 3200;
+  int _backoffMaxRetries = 5;
+  
   // Callbacks
   Function(String peerId, RTCIceConnectionState state)? onConnectionStateChanged;
   Function(String peerId, String data)? onDataReceived;
@@ -28,6 +38,32 @@ class ContentWebRTCService {
   Function(String peerId, int chunkIndex)? onChunkRequested;
   Function(String peerId, int chunkIndex, dynamic data)? onChunkReceived;
   final Map<String, Completer<int?>> _pendingPings = {};
+  
+  ContentWebRTCService({this.hubService});
+  
+  /// Initialize and get backoff policy from server
+  Future<void> initialize() async {
+    if (hubService != null && hubService!.isConnected) {
+      try {
+        print('⏱️ Content WebRTC: Fetching backoff policy from server...');
+        final policy = await hubService!.getBackoffPolicy();
+        
+        if (policy != null) {
+          _backoffInitialMs = policy['initialMs'] ?? 500;
+          _backoffMultiplier = (policy['multiplier'] ?? 2.0).toDouble();
+          _backoffMaxMs = policy['maxMs'] ?? 8000;
+          _backoffMaxRetries = policy['maxRetries'] ?? 5;
+          
+          print('✅ Content WebRTC: Backoff policy loaded - InitialMs: $_backoffInitialMs, Multiplier: $_backoffMultiplier, MaxMs: $_backoffMaxMs, MaxRetries: $_backoffMaxRetries');
+        } else {
+          print('⚠️ Content WebRTC: Using default backoff policy');
+        }
+      } catch (e) {
+        print('❌ Content WebRTC: Failed to fetch backoff policy: $e');
+        print('⚠️ Content WebRTC: Using default backoff policy');
+      }
+    }
+  }
   final Map<String, DateTime> _pingSentAt = {};
   static const int _maxFrameSize = 32 * 1024;
   final Map<String, Map<int, _ChunkAssembly>> _rxAssemblies = {};
@@ -230,12 +266,12 @@ class ContentWebRTCService {
     }
   }
 
-  /// Retry sending data with exponential backoff if channel is not ready
-  Future<bool> sendDataSafe(String peerId, String data, {int maxRetries = 5}) async {
+  /// Retry sending data with exponential backoff if channel is not ready (using server policy)
+  Future<bool> sendDataSafe(String peerId, String data, {String? videoId, int? chunkIndex}) async {
     int attempt = 0;
-    int delayMs = 200;
+    int delayMs = _backoffInitialMs;
     
-    while (attempt < maxRetries) {
+    while (attempt < _backoffMaxRetries) {
       final channel = _dataChannels[peerId];
       if (channel != null && channel.state == RTCDataChannelState.RTCDataChannelOpen) {
         try {
@@ -248,12 +284,28 @@ class ContentWebRTCService {
          print('${_timestamp()} ⏳ Content WebRTC: Channel not ready for $peerId (attempt ${attempt+1}), waiting ${delayMs}ms');
       }
       
+      // Notify hub about retry
+      if (videoId != null && chunkIndex != null && hubService != null) {
+        await hubService!.notifyRetry(videoId, chunkIndex, attempt + 1);
+      }
+      
       await Future.delayed(Duration(milliseconds: delayMs));
-      delayMs *= 2; // Exponential backoff
+      
+      // Calculate next backoff with server policy
+      delayMs = (delayMs * _backoffMultiplier).toInt();
+      if (delayMs > _backoffMaxMs) {
+        delayMs = _backoffMaxMs;
+      }
+      
       attempt++;
     }
     
-    print('${_timestamp()} ❌ Content WebRTC: Failed to send data after $maxRetries attempts');
+    // Notify hub that retries exhausted
+    if (videoId != null && chunkIndex != null && hubService != null) {
+      await hubService!.notifyRetryExhausted(videoId, chunkIndex, attempt);
+    }
+    
+    print('${_timestamp()} ❌ Content WebRTC: Failed to send data after $_backoffMaxRetries attempts');
     return false;
   }
 

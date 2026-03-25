@@ -24,12 +24,31 @@ class ContinueWatchingModel {
   });
 
   factory ContinueWatchingModel.fromJson(Map<String, dynamic> json) {
-    String rawVideoUrl = json['videoUrl'] ?? '';
+    String rawVideoUrl = (json['videoUrl'] ?? json['url'] ?? '').toString().trim();
     String fullVideoUrl = rawVideoUrl;
-    
-    // If videoUrl is a relative path (starts with 'uploads/'), prepend base URL
+
     if (rawVideoUrl.isNotEmpty && !rawVideoUrl.startsWith('http')) {
-      fullVideoUrl = '${Env.baseUrl}/$rawVideoUrl';
+      final path = rawVideoUrl.startsWith('/') ? rawVideoUrl : '/$rawVideoUrl';
+      fullVideoUrl = '${Env.baseUrl}$path';
+    } else if (rawVideoUrl.startsWith('http')) {
+      try {
+        final uri = Uri.parse(rawVideoUrl);
+        final host = uri.host.toLowerCase();
+        final needsLoopbackRewrite =
+            host == 'localhost' ||
+            host == '127.0.0.1' ||
+            host == '0.0.0.0' ||
+            host == '::1';
+
+        // Keep backend-provided LAN URLs as-is; only normalize loopback hosts.
+        if (needsLoopbackRewrite) {
+          final pathAndQuery =
+              uri.path + (uri.hasQuery ? '?${uri.query}' : '');
+          fullVideoUrl = '${Env.baseUrl}$pathAndQuery';
+        }
+      } catch (_) {
+        // Keep original URL if parsing fails.
+      }
     }
 
     return ContinueWatchingModel(

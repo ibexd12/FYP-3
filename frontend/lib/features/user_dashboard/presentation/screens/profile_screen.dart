@@ -70,16 +70,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final uploadedUrl = await apiService.uploadProfilePicture(File(image.path));
         
         // Update profile with the new image URL using the real API
-        final deviceInfo = DeviceInfoPlugin();
-        String deviceName = '';
-        String androidVersion = '';
-        String userAgent = '';
-        
         if (Platform.isAndroid) {
-          final androidInfo = await deviceInfo.androidInfo;
-          deviceName = '${androidInfo.manufacturer} ${androidInfo.model}';
-          androidVersion = 'Android ${androidInfo.version.release}';
-          userAgent = 'SwiftShare/1.0.0 (Android ${androidInfo.version.release}; $deviceName) Flutter/3.8.1';
+          // Device info available but not currently used in implementation
         }
         
         final prefs = await SharedPreferences.getInstance();
@@ -451,37 +443,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildProfileStatItem(IconData icon, String value, String label) {
-    return Column(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: Colors.white, size: 20),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.9),
-            fontSize: 12,
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildAccountSettingsOption(bool isDarkMode) {
     return Container(

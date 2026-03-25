@@ -32,8 +32,11 @@ class _ShortsScreenState extends State<ShortsScreen> {
   bool _isLoadingMore = false;
   final int _pageSize = 10;
   ShortsHubService? _hub;
+  // ignore: unused_field
   StreamSubscription? _likeSub;
+  // ignore: unused_field
   StreamSubscription? _viewSub;
+  // ignore: unused_field
   StreamSubscription? _commentSub;
 
   @override

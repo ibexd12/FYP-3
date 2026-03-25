@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:signalr_netcore/signalr_client.dart';
-import '../../../../services/api_service.dart';
+import '../../../../core/auth/env.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ShortsHubService {
@@ -9,7 +9,6 @@ class ShortsHubService {
   ShortsHubService._internal();
 
   final _secure = const FlutterSecureStorage();
-  final _apiService = ApiService();
   HubConnection? _hub;
   bool _connected = false;
 
@@ -27,7 +26,7 @@ class ShortsHubService {
     if (_connected && _hub != null && _hub!.state == HubConnectionState.Connected) return;
     final token = await _secure.read(key: 'access_token');
     _hub = HubConnectionBuilder()
-        .withUrl('${_apiService.baseUrl}/hubs/shorts', options: HttpConnectionOptions(accessTokenFactory: () async => token ?? ''))
+        .withUrl('${Env.baseUrl}/hubs/shorts', options: HttpConnectionOptions(accessTokenFactory: () async => token ?? ''))
         .build();
     _hub!.serverTimeoutInMilliseconds = 30000;
     _hub!.keepAliveIntervalInMilliseconds = 15000;

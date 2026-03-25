@@ -7,7 +7,6 @@ import '../../../../services/auth_service.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/auth/env.dart';
 import '../../../rooms/data/datasources/room_api_service.dart';
-import '../../../rooms/data/models/room_model.dart';
 import '../../../../core/widgets/admin_navigation_drawer.dart';
 import '../../../../core/navigation/app_router.dart';
 

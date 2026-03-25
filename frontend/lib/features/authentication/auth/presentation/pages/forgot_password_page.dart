@@ -79,7 +79,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         // Debug print removed
         setState(() => _msg = errorMessage);
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Debug print removed
       // Debug print removed
       // Debug print removed

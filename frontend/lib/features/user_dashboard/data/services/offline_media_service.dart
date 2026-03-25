@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
 
 class OfflineMediaItem {
   final String id;
@@ -79,7 +79,7 @@ class OfflineMediaService {
 
   final Dio _dio = Dio();
   List<OfflineMediaItem> _items = [];
-  String? _metaPath;
+
 
   Future<Directory> _baseDir() async {
     final dir = await getApplicationSupportDirectory();
@@ -91,7 +91,6 @@ class OfflineMediaService {
   Future<File> _metaFile() async {
     final base = await _baseDir();
     final f = File('${base.path}/offline_media.json');
-    _metaPath = f.path;
     if (!await f.exists()) {
       await f.writeAsString(jsonEncode({'items': []}));
     }
@@ -156,7 +155,7 @@ class OfflineMediaService {
     final dest = File('${base.path}/downloads/$id.$ext');
     if (!await dest.parent.exists()) await dest.parent.create(recursive: true);
 
-    final resp = await _dio.download(
+    await _dio.download(
       sourceUrl,
       dest.path,
       onReceiveProgress: onProgress,

@@ -14,7 +14,7 @@ class AuthRemoteDataSource {
     required String confirmPassword,
   }) async {
     final res = await client.dio.post(
-      '/auth/signup',
+      '/auth/register',
       data: {
         'fullName': fullName,
         'email': email,

@@ -7,10 +7,7 @@ import '../navigation/app_router.dart';
 class AdminNavigationDrawer extends StatefulWidget {
   final String currentRoute;
 
-  const AdminNavigationDrawer({
-    super.key,
-    required this.currentRoute,
-  });
+  const AdminNavigationDrawer({super.key, required this.currentRoute});
 
   @override
   State<AdminNavigationDrawer> createState() => _AdminNavigationDrawerState();
@@ -28,13 +25,9 @@ class _AdminNavigationDrawerState extends State<AdminNavigationDrawer>
       duration: AppTheme.animationDuration,
       vsync: this,
     );
-    _slideAnimation = Tween<double>(
-      begin: -1.0,
-      end: 0.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
+    _slideAnimation = Tween<double>(begin: -1.0, end: 0.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
     _animationController.forward();
   }
 
@@ -100,6 +93,12 @@ class _AdminNavigationDrawerState extends State<AdminNavigationDrawer>
       description: 'System logs and audit trails',
     ),
     NavigationItem(
+      icon: Icons.storage,
+      title: 'Persistent Peer Logs',
+      route: AppRouter.persistentPeerLogs,
+      description: 'Stored peer sessions and range stats',
+    ),
+    NavigationItem(
       icon: Icons.monitor_heart,
       title: 'System Status',
       route: AppRouter.systemStatus,
@@ -116,7 +115,9 @@ class _AdminNavigationDrawerState extends State<AdminNavigationDrawer>
           offset: Offset(_slideAnimation.value * 300, 0),
           child: Drawer(
             backgroundColor: AppTheme.surfaceColor,
-            width: MediaQuery.of(context).size.width < 600 ? MediaQuery.of(context).size.width * 0.85 : 300,
+            width: MediaQuery.of(context).size.width < 600
+                ? MediaQuery.of(context).size.width * 0.85
+                : 300,
             child: SafeArea(
               child: Column(
                 children: [
@@ -138,118 +139,135 @@ class _AdminNavigationDrawerState extends State<AdminNavigationDrawer>
                         const SizedBox(height: AppTheme.spacingS),
                         Text(
                           'SwiftShare Admin',
-                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            color: AppTheme.textPrimary,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: AppTheme.textPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
                         ),
                         const SizedBox(height: AppTheme.spacingXS),
                         Text(
                           'Administration Panel',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppTheme.textPrimary.withValues(alpha: 0.8),
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppTheme.textPrimary.withValues(
+                                  alpha: 0.8,
+                                ),
+                              ),
                         ),
                       ],
                     ),
                   ),
-                // Navigation Items
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingS),
-                    itemCount: _navigationItems.length,
-                    itemBuilder: (context, index) {
-                      final item = _navigationItems[index];
-                      final isSelected = widget.currentRoute == item.route;
-                      
-                      return _NavigationTile(
-                        item: item,
-                        isSelected: isSelected,
-                        onTap: () {
-                          context.go(item.route);
-                          Navigator.of(context).pop();
-                        },
-                      ).animate(delay: Duration(milliseconds: index * 50))
-                        .fadeIn(duration: AppTheme.animationDuration)
-                        .slideX(begin: -0.2, end: 0);
-                    },
-                  ),
-                ),
-                // Footer
-                Container(
-                  padding: const EdgeInsets.all(AppTheme.spacingM),
-                  child: Column(
-                    children: [
-                      const Divider(color: AppTheme.textTertiary),
-                      const SizedBox(height: AppTheme.spacingS),
-                      Row(
-                        children: [
-                          const CircleAvatar(
-                            radius: 16,
-                            backgroundColor: AppTheme.primaryColor,
-                            child: Icon(
-                              Icons.person,
-                              size: 16,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(width: AppTheme.spacingS),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Admin User',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: AppTheme.textPrimary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                Text(
-                                  'admin@swiftshare.com',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () {
-                              showDialog(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  backgroundColor: AppTheme.surfaceColor,
-                                  title: const Text('Sign Out'),
-                                  content: const Text('Are you sure you want to sign out?'),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: const Text('Cancel'),
-                                    ),
-                                    ElevatedButton(
-                                      onPressed: () async {
-                                        Navigator.pop(context); // Close dialog
-                                        Navigator.pop(context); // Close drawer
-                                        context.go(AppRouter.login);
-                                      },
-                                      child: const Text('Sign Out'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                            icon: const Icon(
-                              Icons.logout,
-                              color: AppTheme.textSecondary,
-                            ),
-                            tooltip: 'Sign Out',
-                          ),
-                        ],
+                  // Navigation Items
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppTheme.spacingS,
                       ),
-                    ],
+                      itemCount: _navigationItems.length,
+                      itemBuilder: (context, index) {
+                        final item = _navigationItems[index];
+                        final isSelected = widget.currentRoute == item.route;
+
+                        return _NavigationTile(
+                              item: item,
+                              isSelected: isSelected,
+                              onTap: () {
+                                context.go(item.route);
+                                Navigator.of(context).pop();
+                              },
+                            )
+                            .animate(delay: Duration(milliseconds: index * 50))
+                            .fadeIn(duration: AppTheme.animationDuration)
+                            .slideX(begin: -0.2, end: 0);
+                      },
+                    ),
                   ),
-                ),
+                  // Footer
+                  Container(
+                    padding: const EdgeInsets.all(AppTheme.spacingM),
+                    child: Column(
+                      children: [
+                        const Divider(color: AppTheme.textTertiary),
+                        const SizedBox(height: AppTheme.spacingS),
+                        Row(
+                          children: [
+                            const CircleAvatar(
+                              radius: 16,
+                              backgroundColor: AppTheme.primaryColor,
+                              child: Icon(
+                                Icons.person,
+                                size: 16,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: AppTheme.spacingS),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Admin User',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppTheme.textPrimary,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                  ),
+                                  Text(
+                                    'admin@swiftshare.com',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: AppTheme.textSecondary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    backgroundColor: AppTheme.surfaceColor,
+                                    title: const Text('Sign Out'),
+                                    content: const Text(
+                                      'Are you sure you want to sign out?',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          Navigator.pop(
+                                            context,
+                                          ); // Close dialog
+                                          Navigator.pop(
+                                            context,
+                                          ); // Close drawer
+                                          context.go(AppRouter.login);
+                                        },
+                                        child: const Text('Sign Out'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.logout,
+                                color: AppTheme.textSecondary,
+                              ),
+                              tooltip: 'Sign Out',
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -288,13 +306,9 @@ class _NavigationTileState extends State<_NavigationTile>
       duration: AppTheme.fastAnimationDuration,
       vsync: this,
     );
-    _scaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: 1.05,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
   }
 
   @override
@@ -306,7 +320,7 @@ class _NavigationTileState extends State<_NavigationTile>
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
-    
+
     return MouseRegion(
       onEnter: (_) {
         if (!isMobile) {
@@ -328,14 +342,16 @@ class _NavigationTileState extends State<_NavigationTile>
             child: Container(
               margin: EdgeInsets.symmetric(
                 horizontal: AppTheme.spacingS,
-                vertical: isMobile ? AppTheme.spacingXS / 2 : AppTheme.spacingXS,
+                vertical: isMobile
+                    ? AppTheme.spacingXS / 2
+                    : AppTheme.spacingXS,
               ),
               decoration: BoxDecoration(
                 color: widget.isSelected
                     ? AppTheme.primaryColor.withValues(alpha: 0.1)
                     : _isHovered && !isMobile
-                        ? AppTheme.cardColor
-                        : Colors.transparent,
+                    ? AppTheme.cardColor
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppTheme.radiusM),
                 border: widget.isSelected
                     ? Border.all(

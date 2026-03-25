@@ -18,6 +18,7 @@ import '../../features/admin_dashboard/presentation/screens/watch_parties_screen
 import '../../features/admin_dashboard/presentation/screens/subtitles_localization_screen.dart';
 import '../../features/admin_dashboard/presentation/screens/system_settings_screen.dart';
 import '../../features/admin_dashboard/presentation/screens/logs_audits_screen.dart';
+import '../../features/admin_dashboard/presentation/screens/persistent_peer_logs_screen.dart';
 import '../../features/admin_dashboard/presentation/screens/system_status_screen.dart';
 import '../../features/admin_dashboard/presentation/screens/upload_video_screen_with_progress.dart';
 import '../../features/user_dashboard/presentation/screens/user_dashboard_screen.dart';
@@ -42,6 +43,7 @@ class AppRouter {
   static const String subtitlesLocalization = '/subtitles-localization';
   static const String systemSettings = '/system-settings';
   static const String logsAudits = '/logs-audits';
+  static const String persistentPeerLogs = '/persistent-peer-logs';
   static const String systemStatus = '/system-status';
   static const String uploadVideo = '/upload-video';
 
@@ -52,34 +54,26 @@ class AppRouter {
       GoRoute(
         path: '/',
         name: 'root',
-        pageBuilder: (context, state) => TransitionType.fade.buildPage(
-          const LoginPage(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.fade.buildPage(const LoginPage(), state),
       ),
       GoRoute(
         path: login,
         name: 'login',
-        pageBuilder: (context, state) => TransitionType.slideFade.buildPage(
-          const LoginPage(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slideFade.buildPage(const LoginPage(), state),
       ),
       GoRoute(
         path: signup,
         name: 'signup',
-        pageBuilder: (context, state) => TransitionType.slideFade.buildPage(
-          const SignupPage(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slideFade.buildPage(const SignupPage(), state),
       ),
       GoRoute(
         path: forgotPassword,
         name: 'forgot-password',
-        pageBuilder: (context, state) => TransitionType.slideUp.buildPage(
-          const ForgotPasswordPage(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slideUp.buildPage(const ForgotPasswordPage(), state),
       ),
       GoRoute(
         path: resetPassword,
@@ -120,10 +114,8 @@ class AppRouter {
       GoRoute(
         path: onboarding,
         name: 'onboarding',
-        pageBuilder: (context, state) => TransitionType.slideFade.buildPage(
-          const OnboardingFlow(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slideFade.buildPage(const OnboardingFlow(), state),
       ),
       GoRoute(
         path: dashboard,
@@ -154,42 +146,32 @@ class AppRouter {
       GoRoute(
         path: userManagement,
         name: 'user-management',
-        pageBuilder: (context, state) => TransitionType.slide.buildPage(
-          const UserManagementScreen(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slide.buildPage(const UserManagementScreen(), state),
       ),
       GoRoute(
         path: peerNetwork,
         name: 'peer-network',
-        pageBuilder: (context, state) => TransitionType.slide.buildPage(
-          const PeerNetworkScreen(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slide.buildPage(const PeerNetworkScreen(), state),
       ),
       GoRoute(
         path: analytics,
         name: 'analytics',
-        pageBuilder: (context, state) => TransitionType.slide.buildPage(
-          const AnalyticsScreen(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slide.buildPage(const AnalyticsScreen(), state),
       ),
       GoRoute(
         path: moderation,
         name: 'moderation',
-        pageBuilder: (context, state) => TransitionType.slide.buildPage(
-          const ModerationScreen(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slide.buildPage(const ModerationScreen(), state),
       ),
       GoRoute(
         path: watchParties,
         name: 'watch-parties',
-        pageBuilder: (context, state) => TransitionType.slide.buildPage(
-          const WatchPartiesScreen(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slide.buildPage(const WatchPartiesScreen(), state),
       ),
       GoRoute(
         path: subtitlesLocalization,
@@ -202,26 +184,28 @@ class AppRouter {
       GoRoute(
         path: systemSettings,
         name: 'system-settings',
-        pageBuilder: (context, state) => TransitionType.fade.buildPage(
-          const SystemSettingsScreen(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.fade.buildPage(const SystemSettingsScreen(), state),
       ),
       GoRoute(
         path: logsAudits,
         name: 'logs-audits',
+        pageBuilder: (context, state) =>
+            TransitionType.slide.buildPage(const LogsAuditsScreen(), state),
+      ),
+      GoRoute(
+        path: persistentPeerLogs,
+        name: 'persistent-peer-logs',
         pageBuilder: (context, state) => TransitionType.slide.buildPage(
-          const LogsAuditsScreen(),
+          const PersistentPeerLogsScreen(),
           state,
         ),
       ),
       GoRoute(
         path: systemStatus,
         name: 'system-status',
-        pageBuilder: (context, state) => TransitionType.slide.buildPage(
-          const SystemStatusScreen(),
-          state,
-        ),
+        pageBuilder: (context, state) =>
+            TransitionType.slide.buildPage(const SystemStatusScreen(), state),
       ),
       GoRoute(
         path: uploadVideo,

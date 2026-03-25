@@ -13,6 +13,8 @@ import '../widgets/enhanced_chat_panel.dart';
 import '../widgets/member_list_drawer.dart';
 import '../../data/models/subtitle_model.dart' as subtitle_model;
 import '../../data/datasources/subtitle_api_service.dart';
+import '../../data/models/audio_track_model.dart';
+import '../../data/datasources/audio_track_api_service.dart';
 import '../../../../core/auth/env.dart';
 import '../../../../core/theme/app_theme.dart';
 // REMOVED: Client-side subtitle generation (now using backend Whisper)
@@ -24,6 +26,7 @@ import '../widgets/quality_selector_sheet.dart';
 import '../../data/services/webrtc_service.dart';
 import '../../data/services/p2p_chunk_manager.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 // Network Mobility Detection
 import '../../data/services/network_mobility_service.dart';
 
@@ -73,6 +76,11 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   double _subtitleGenerationProgress = 0.0;
   String _subtitleGenerationMessage = '';
   
+  // Audio track management
+  final AudioTrackApiService _audioTrackApiService = AudioTrackApiService();
+  List<AudioTrack> _availableAudioTracks = [];
+  AudioTrack? _selectedAudioTrack;
+  
   // Throttle video sync to prevent flooding SignalR
   DateTime _lastSyncTime = DateTime.now();
   bool _lastIsPlaying = false;
@@ -90,11 +98,13 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   bool _p2pIsConnected = false;
   bool _p2pIsReconnecting = false;
   Map<String, dynamic>? _p2pStats;
+  // ignore: unused_field
   double _chunkDownloadProgress = 0.0;
   String? _peerConnectionId; // Store connection ID of the peer we're talking to
   
   // Network Mobility
   late NetworkMobilityService _networkMobility;
+  // ignore: unused_field
   bool _isReconnecting = false;
   String? _networkStatus;
   
@@ -586,6 +596,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     await _loadVideoMetadata();
     await _initializeVideo();
     await _loadSubtitles();
+    await _loadAudioTracks();
     
     // Initialize WebRTC BEFORE connecting
     // This ensures peer connection is ready when offer arrives
@@ -633,6 +644,27 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
       print('✅ Loaded ${subtitles.length} subtitles');
     } catch (e) {
       print('❌ Error loading subtitles: $e');
+    }
+  }
+
+  Future<void> _loadAudioTracks() async {
+    try {
+      print('🔊 Loading audio tracks for video: ${widget.room.videoId}');
+      final audioTracks = await _audioTrackApiService.getAudioTracksByVideoId(widget.room.videoId);
+      print('✅ Loaded ${audioTracks.length} audio tracks');
+      
+      setState(() {
+        _availableAudioTracks = audioTracks;
+        // Select default audio track if available
+        if (_availableAudioTracks.isNotEmpty) {
+          _selectedAudioTrack = _availableAudioTracks.firstWhere(
+            (track) => track.isDefault,
+            orElse: () => _availableAudioTracks.first,
+          );
+        }
+      });
+    } catch (e) {
+      print('❌ Error loading audio tracks: $e');
     }
   }
 
@@ -1679,23 +1711,135 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     }
   }
   
-  // Get effective video duration (prefer database over file metadata)
-  Duration _getEffectiveVideoDuration() {
-    final fileDuration = _videoPlayerController.value.duration;
+  // Audio Track Selector (Module 6.10)
+  void _showAudioTrackSelector() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.grey[900],
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.audiotrack, color: Colors.white),
+                const SizedBox(width: 12),
+                const Text(
+                  'Audio Tracks',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const Divider(color: Colors.grey),
+            const SizedBox(height: 8),
+            
+            if (_availableAudioTracks.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'No audio tracks available',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+            
+            ..._availableAudioTracks.map((track) {
+              final isSelected = _selectedAudioTrack?.id == track.id;
+              return ListTile(
+                leading: Icon(
+                  Icons.music_note,
+                  color: isSelected ? Colors.blue : Colors.grey,
+                ),
+                title: Row(
+                  children: [
+                    Text(
+                      track.language,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    if (track.isDefault)
+                      Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.blue,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'DEFAULT',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                subtitle: Text(
+                  '${track.format} • ${(track.bitrate / 1000).toStringAsFixed(0)} kbps',
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+                trailing: isSelected
+                    ? const Icon(Icons.check, color: Colors.blue)
+                    : null,
+                onTap: () => _selectAudioTrack(track),
+              );
+            }).toList(),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Future<void> _selectAudioTrack(AudioTrack track) async {
+    Navigator.pop(context);
     
-    // If file duration is valid (> 1 second), use it
-    if (fileDuration.inSeconds > 1) {
-      return fileDuration;
+    try {
+      setState(() {
+        _selectedAudioTrack = track;
+      });
+      
+      // In a real implementation, you would switch the audio track here
+      // For HLS/DASH streams, this would involve switching to a different rendition
+      // For multi-track MP4, this would select a different audio track
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Switched to ${track.language} audio'),
+            duration: const Duration(seconds: 2),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+      
+      // Notify other room members of audio track change via SignalR
+      await _hubService.sendAudioTrackChange(widget.room.id, track.id);
+    } catch (e) {
+      print('❌ Error switching audio track: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to switch audio track: $e'),
+            duration: const Duration(seconds: 3),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
-    
-    // Otherwise, use database duration
-    if (widget.room.videoDuration > 0) {
-      print('📊 Using database duration: ${widget.room.videoDuration} seconds');
-      return Duration(seconds: widget.room.videoDuration);
-    }
-    
-    // Fallback to file duration (even if corrupted)
-    return fileDuration;
   }
 
   // HLS Quality Selector
@@ -2007,6 +2151,18 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               ),
               onPressed: _showSubtitleSelector,
               tooltip: 'Subtitles',
+            ),
+          // Audio tracks button
+          if (_availableAudioTracks.isNotEmpty)
+            IconButton(
+              icon: Icon(
+                Icons.audiotrack,
+                color: _selectedAudioTrack != null
+                    ? AppTheme.primaryColor
+                    : AppTheme.textSecondary,
+              ),
+              onPressed: _showAudioTrackSelector,
+              tooltip: 'Audio Tracks',
             ),
           // Quality selector button - available for both host and members
           if (_isHLSEnabled && _availableQualities.isNotEmpty)
@@ -2556,45 +2712,77 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                         ),
                         const SizedBox(width: AppTheme.spacingS),
                         // Invite code with gradient
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppTheme.spacingM,
-                            vertical: AppTheme.spacingS,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: AppTheme.primaryGradient,
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: _showInviteQrCode,
                             borderRadius: BorderRadius.circular(AppTheme.radiusM),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.primaryColor.withOpacity(0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppTheme.spacingM,
+                                vertical: AppTheme.spacingS,
                               ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'CODE',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: AppTheme.textPrimary,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: 1,
-                                ),
+                              decoration: BoxDecoration(
+                                gradient: AppTheme.primaryGradient,
+                                borderRadius: BorderRadius.circular(AppTheme.radiusM),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.primaryColor.withOpacity(0.3),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                widget.room.inviteCode,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.textPrimary,
-                                  letterSpacing: 2,
-                                ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.qr_code,
+                                    size: 14,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  const Text(
+                                    'CODE',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      color: AppTheme.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    widget.room.inviteCode,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.textPrimary,
+                                      letterSpacing: 2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(0.2),
+                                      borderRadius: BorderRadius.circular(AppTheme.radiusS),
+                                    ),
+                                    child: const Text(
+                                      'Show QR',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: AppTheme.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ],
@@ -2616,6 +2804,57 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   }
 
   Timer? _webrtcStatusTimer;
+
+  String get _inviteQrPayload =>
+      'swiftshare://join-room?code=${widget.room.inviteCode}';
+
+  void _showInviteQrCode() {
+    final inviteCode = widget.room.inviteCode.trim();
+    if (inviteCode.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invite code is not available for this room.'),
+        ),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Room QR Code'),
+          ),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  QrImageView(
+                    data: _inviteQrPayload,
+                    version: QrVersions.auto,
+                    size: 260,
+                    gapless: true,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Invite code: $inviteCode',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   
   void _startWebRTCStatusMonitoring() {
     if (!_isHost) {

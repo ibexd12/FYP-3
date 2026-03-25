@@ -31,6 +31,22 @@ class ContentHubService {
       StreamController<Map<String, dynamic>>.broadcast();
   final StreamController<Map<String, dynamic>> _chunksAdvertisedController =
       StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _chunkFromCacheController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _chunkRequestedController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _chunkUnavailableController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _serverFallbackController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _backoffPolicyController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _retryAcknowledgedController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _retryExhaustedController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _peerReconnectedController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   // Getters for streams
   Stream<Map<String, dynamic>> get peerJoined => _peerJoinedController.stream;
@@ -40,6 +56,14 @@ class ContentHubService {
   Stream<Map<String, dynamic>> get webrtcAnswer => _webrtcAnswerController.stream;
   Stream<Map<String, dynamic>> get iceCandidate => _iceCandidateController.stream;
   Stream<Map<String, dynamic>> get chunksAdvertised => _chunksAdvertisedController.stream;
+  Stream<Map<String, dynamic>> get chunkFromCache => _chunkFromCacheController.stream;
+  Stream<Map<String, dynamic>> get chunkRequested => _chunkRequestedController.stream;
+  Stream<Map<String, dynamic>> get chunkUnavailable => _chunkUnavailableController.stream;
+  Stream<Map<String, dynamic>> get serverFallback => _serverFallbackController.stream;
+  Stream<Map<String, dynamic>> get backoffPolicy => _backoffPolicyController.stream;
+  Stream<Map<String, dynamic>> get retryAcknowledged => _retryAcknowledgedController.stream;
+  Stream<Map<String, dynamic>> get retryExhausted => _retryExhaustedController.stream;
+  Stream<Map<String, dynamic>> get peerReconnected => _peerReconnectedController.stream;
 
   bool get isConnected => _isConnected;
 
@@ -87,6 +111,14 @@ class ContentHubService {
     _hubConnection!.on('ReceiveWebRTCAnswer', _handleWebRTCAnswer);
     _hubConnection!.on('ReceiveICECandidate', _handleICECandidate);
     _hubConnection!.on('ChunksAdvertised', _handleChunksAdvertised);
+    _hubConnection!.on('ChunkFromCache', _handleChunkFromCache);
+    _hubConnection!.on('ChunkRequested', _handleChunkRequested);
+    _hubConnection!.on('ChunkUnavailable', _handleChunkUnavailable);
+    _hubConnection!.on('ServerFallback', _handleServerFallback);
+    _hubConnection!.on('BackoffPolicy', _handleBackoffPolicy);
+    _hubConnection!.on('RetryAcknowledged', _handleRetryAcknowledged);
+    _hubConnection!.on('RetryExhausted', _handleRetryExhausted);
+    _hubConnection!.on('PeerReconnected', _handlePeerReconnected);
     print('✅ ContentHub: Event handlers registered');
 
     _hubConnection!.onclose(({Exception? error}) {
@@ -249,6 +281,71 @@ class ContentHubService {
     }
   }
 
+  void _handleChunkFromCache(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('💾 ContentHub: Chunk from cache - videoId: ${data['videoId']}, chunkIndex: ${data['chunkIndex']}');
+      _chunkFromCacheController.add(data);
+    }
+  }
+
+  void _handleChunkRequested(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('📨 ContentHub: Chunk requested - videoId: ${data['videoId']}, chunkIndex: ${data['chunkIndex']}');
+      _chunkRequestedController.add(data);
+    }
+  }
+
+  void _handleChunkUnavailable(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('⚠️ ContentHub: Chunk unavailable - videoId: ${data['videoId']}, chunkIndex: ${data['chunkIndex']}');
+      _chunkUnavailableController.add(data);
+    }
+  }
+
+  void _handleServerFallback(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('🔄 ContentHub: Server fallback - URL: ${data['url']}');
+      _serverFallbackController.add(data);
+    }
+  }
+
+  void _handleBackoffPolicy(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('⏱️ ContentHub: Backoff policy - InitialMs: ${data['initialMs']}, Multiplier: ${data['multiplier']}, MaxMs: ${data['maxMs']}, MaxRetries: ${data['maxRetries']}');
+      _backoffPolicyController.add(data);
+    }
+  }
+
+  void _handleRetryAcknowledged(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('✅ ContentHub: Retry acknowledged - Attempt: ${data['attempt']}, Backoff: ${data['backoffMs']}ms');
+      _retryAcknowledgedController.add(data);
+    }
+  }
+
+  void _handleRetryExhausted(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('❌ ContentHub: Retry exhausted - videoId: ${data['videoId']}');
+      _retryExhaustedController.add(data);
+    }
+  }
+
+  void _handlePeerReconnected(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      final userId = data['userId'] ?? data['UserId'];
+      print('🔄 ContentHub: Peer reconnected - $userId');
+      _peerReconnectedController.add(data);
+    }
+  }
+
   // Hub methods
   
   /// Join video group for P2P
@@ -287,19 +384,15 @@ class ContentHubService {
       // Await the invoke to see if it completes
       final invokeFuture = _hubConnection!.invoke('JoinVideo', args: [videoId, userId]);
       
-      if (invokeFuture != null) {
-        await invokeFuture.timeout(
-          const Duration(seconds: 15),
-          onTimeout: () {
-            print('⏱️ ContentHub: JoinVideo timeout after 15 seconds');
-            print('⚠️ This means backend is not responding');
-            return null;
-          },
-        );
+      await invokeFuture.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          print('⏱️ ContentHub: JoinVideo timeout after 15 seconds');
+          print('⚠️ This means backend is not responding');
+          return null;
+        },
+      );
         print('✅ ContentHub: JoinVideo method completed successfully');
-      } else {
-        print('⚠️ ContentHub: JoinVideo returned null (fire-and-forget)');
-      }
       
       print('✅ JOINING VIDEO - COMPLETE');
       print('✅ Now waiting for PeerList event from backend...');
@@ -323,6 +416,126 @@ class ContentHubService {
       await _hubConnection!.invoke('LeaveVideo', args: [videoId, userId]);
     } catch (e) {
       print('❌ ContentHub: Leave failed: $e');
+    }
+  }
+
+  /// Resume video after network change (mobility)
+  Future<void> resumeVideo(String videoId, String userId) async {
+    if (!_isConnected) {
+      print('❌ ContentHub: Not connected, connecting first...');
+      await connect();
+    }
+
+    if (!_isConnected || _hubConnection == null) {
+      throw Exception('ContentHub connection failed');
+    }
+
+    try {
+      print('🔄 ContentHub: Resuming video $videoId after network change');
+      print('🔄 User ID: $userId');
+      print('🔄 New Connection ID: ${_hubConnection!.connectionId}');
+      
+      await _hubConnection!.invoke('ResumeVideo', args: [videoId, userId]);
+      print('✅ ContentHub: ResumeVideo completed successfully');
+    } catch (e) {
+      print('❌ ContentHub: Resume failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Request chunk with load balancing and cache-first delivery
+  Future<void> requestChunk(String videoId, int chunkIndex) async {
+    if (!_isConnected) {
+      print('❌ ContentHub: Cannot request chunk - not connected');
+      return;
+    }
+
+    try {
+      print('📨 ContentHub: Requesting chunk $chunkIndex for video $videoId');
+      await _hubConnection!.invoke('RequestChunk', args: [videoId, chunkIndex]);
+      print('✅ ContentHub: Chunk request sent');
+    } catch (e) {
+      print('❌ ContentHub: Failed to request chunk: $e');
+    }
+  }
+
+  /// Request server fallback URL (HLS or original)
+  Future<Map<String, dynamic>?> requestServerFallback(String videoId, String reason, int retryCount) async {
+    if (!_isConnected) {
+      print('❌ ContentHub: Cannot request fallback - not connected');
+      return null;
+    }
+
+    try {
+      print('🔄 ContentHub: Requesting server fallback for video $videoId');
+      print('🔄 Reason: $reason, Retry Count: $retryCount');
+      
+      final result = await _hubConnection!.invoke(
+        'RequestServerFallback', 
+        args: [videoId, reason, retryCount]
+      );
+      
+      if (result != null) {
+        final data = result as Map<String, dynamic>;
+        print('✅ ContentHub: Server fallback received - URL: ${data['url']}');
+        return data;
+      } else {
+        print('⚠️ ContentHub: No fallback URL available');
+        return null;
+      }
+    } catch (e) {
+      print('❌ ContentHub: Failed to request server fallback: $e');
+      return null;
+    }
+  }
+
+  /// Get backoff policy from server
+  Future<Map<String, dynamic>?> getBackoffPolicy() async {
+    if (!_isConnected) {
+      print('❌ ContentHub: Cannot get backoff policy - not connected');
+      return null;
+    }
+
+    try {
+      print('⏱️ ContentHub: Requesting backoff policy');
+      
+      final result = await _hubConnection!.invoke('GetBackoffPolicy');
+      
+      if (result != null) {
+        final data = result as Map<String, dynamic>;
+        print('✅ ContentHub: Backoff policy received - InitialMs: ${data['initialMs']}, Multiplier: ${data['multiplier']}, MaxMs: ${data['maxMs']}, MaxRetries: ${data['maxRetries']}');
+        return data;
+      } else {
+        print('⚠️ ContentHub: No backoff policy available');
+        return null;
+      }
+    } catch (e) {
+      print('❌ ContentHub: Failed to get backoff policy: $e');
+      return null;
+    }
+  }
+
+  /// Notify retry attempt to server
+  Future<void> notifyRetry(String videoId, int chunkIndex, int attempt) async {
+    if (!_isConnected) return;
+
+    try {
+      print('🔄 ContentHub: Notifying retry - videoId: $videoId, chunkIndex: $chunkIndex, attempt: $attempt');
+      await _hubConnection!.invoke('NotifyRetry', args: [videoId, chunkIndex, attempt]);
+    } catch (e) {
+      print('❌ ContentHub: Failed to notify retry: $e');
+    }
+  }
+
+  /// Notify retry exhausted to server
+  Future<void> notifyRetryExhausted(String videoId, int chunkIndex, int totalAttempts) async {
+    if (!_isConnected) return;
+
+    try {
+      print('❌ ContentHub: Notifying retry exhausted - videoId: $videoId, chunkIndex: $chunkIndex, totalAttempts: $totalAttempts');
+      await _hubConnection!.invoke('NotifyRetryExhausted', args: [videoId, chunkIndex, totalAttempts]);
+    } catch (e) {
+      print('❌ ContentHub: Failed to notify retry exhausted: $e');
     }
   }
 
@@ -392,6 +605,14 @@ class ContentHubService {
     _webrtcAnswerController.close();
     _iceCandidateController.close();
     _chunksAdvertisedController.close();
+    _chunkFromCacheController.close();
+    _chunkRequestedController.close();
+    _chunkUnavailableController.close();
+    _serverFallbackController.close();
+    _backoffPolicyController.close();
+    _retryAcknowledgedController.close();
+    _retryExhaustedController.close();
+    _peerReconnectedController.close();
     disconnect();
   }
 }

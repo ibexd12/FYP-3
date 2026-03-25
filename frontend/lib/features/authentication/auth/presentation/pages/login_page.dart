@@ -38,6 +38,46 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final ValueNotifier<String?> _emailErrorNotifier = ValueNotifier(null);
   final ValueNotifier<bool> _passwordVisibleNotifier = ValueNotifier(false);
 
+  static const String _campusDomain = 'students.au.edu.pk';
+
+  String _normalizeLoginIdentifier(String input) {
+    final value = input.trim().toLowerCase();
+    if (value.contains('@')) {
+      return value;
+    }
+    return '$value@$_campusDomain';
+  }
+
+  bool _isValidCampusEmail(String value) {
+    final campusEmailPattern = RegExp(r'^[a-zA-Z0-9]+@students\.au\.edu\.pk$');
+    return campusEmailPattern.hasMatch(value.trim());
+  }
+
+  bool _isValidUsernameOrCampusEmail(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return false;
+
+    if (trimmed.contains('@')) {
+      return _isValidCampusEmail(trimmed);
+    }
+
+    final usernamePattern = RegExp(r'^[a-zA-Z0-9]+$');
+    return usernamePattern.hasMatch(trimmed);
+  }
+
+  String _toUserFriendlyLoginError(Object error) {
+    final raw = error.toString().toLowerCase();
+
+    if (raw.contains('email or password is wrong') ||
+        raw.contains('invalid email or password') ||
+        raw.contains('unauthorized') ||
+        raw.contains('401')) {
+      return 'Email or password is wrong';
+    }
+
+    return 'Login failed. Please try again.';
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -55,11 +95,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (value.trim().isEmpty) {
       _emailErrorNotifier.value = null;
     } else {
-      final campusEmailPattern = RegExp(
-        r'^[a-zA-Z0-9]+@students\.au\.edu\.pk$',
-      );
-      if (!campusEmailPattern.hasMatch(value.trim())) {
-        _emailErrorNotifier.value = 'Please enter a valid campus email address';
+      if (!_isValidUsernameOrCampusEmail(value)) {
+        _emailErrorNotifier.value =
+            'Enter username or campus email (name@students.au.edu.pk)';
       } else {
         _emailErrorNotifier.value = null;
       }
@@ -74,8 +112,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     try {
       final authNotifier = ref.read(authProvider.notifier);
+      final normalizedEmail = _normalizeLoginIdentifier(_emailController.text);
       final userRole = await authNotifier.login(
-        _emailController.text.trim(),
+        normalizedEmail,
         _passwordController.text.trim(),
         context,
       );
@@ -97,7 +136,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         }
       }
     } catch (e) {
-      _messageNotifier.value = "Error: ${e.toString()}";
+      final friendly = _toUserFriendlyLoginError(e);
+      _messageNotifier.value = friendly;
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendly),
+            backgroundColor: const Color(0xFFF44336),
+          ),
+        );
+      }
     } finally {
       if (mounted) _loadingNotifier.value = false;
     }
@@ -271,20 +320,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   // 🔹 Email Input
                   _buildInputField(
                     controller: _emailController,
-                    hintText: 'Campus Email',
+                    hintText: 'Username or Campus Email',
                     prefixIcon: Icons.email_outlined,
                     keyboardType: TextInputType.emailAddress,
                     onChanged: _validateEmailRealTime,
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Please enter your campus email';
+                        return 'Please enter username or campus email';
                       }
-                      // Campus email validation pattern
-                      final campusEmailPattern = RegExp(
-                        r'^[a-zA-Z0-9]+@students\.au\.edu\.pk$',
-                      );
-                      if (!campusEmailPattern.hasMatch(value.trim())) {
-                        return 'Please enter a valid campus email address';
+                      if (!_isValidUsernameOrCampusEmail(value)) {
+                        return 'Use username or name@students.au.edu.pk';
                       }
                       return null;
                     },

@@ -98,7 +98,6 @@ class AppLogger {
 
   /// Info logging - sanitized for production
   static void info(String message, String tag, {bool showToUser = false, String? userMessage}) {
-    final sanitizedMessage = _sanitizeMessage(message);
     // Debug print removed
     
     if (showToUser && userMessage != null) {
@@ -115,7 +114,6 @@ class AppLogger {
     bool showToUser = false,
     String? userMessage,
   ]) {
-    final sanitizedMessage = _sanitizeMessage(message);
     // Debug print removed
     
     if (kDebugMode) {
@@ -131,7 +129,6 @@ class AppLogger {
 
   /// Success logging - with optional user notification
   static void success(String message, String tag, {bool showToUser = false, String? userMessage}) {
-    final sanitizedMessage = _sanitizeMessage(message);
     // Debug print removed
     
     if (showToUser && userMessage != null) {
@@ -201,7 +198,7 @@ class AppLogger {
   /// Security logging - for sensitive operations
   static void security(String event, String tag, {bool showToUser = false, String? userMessage}) {
     // Always log security events (sanitized)
-    final sanitizedEvent = _sanitizeMessage(event);
+    _sanitizeMessage(event);
     // Debug print removed
     
     if (showToUser && userMessage != null) {

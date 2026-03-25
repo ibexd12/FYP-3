@@ -4,7 +4,7 @@ import '../../../../core/widgets/admin_navigation_drawer.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../rooms/data/datasources/subtitle_api_service.dart';
-import '../../../rooms/data/datasources/audio_track_api_service.dart';
+
 import '../../../rooms/data/models/subtitle_model.dart';
 import '../../../rooms/data/models/audio_track_model.dart';
 
@@ -23,7 +23,6 @@ class _SubtitlesLocalizationScreenState
   
   // API Services
   final SubtitleApiService _subtitleApiService = SubtitleApiService();
-  final AudioTrackApiService _audioTrackApiService = AudioTrackApiService();
   
   // Real data from API
   List<Subtitle> _subtitles = [];
@@ -969,7 +968,7 @@ class _SubtitlesLocalizationScreenState
     );
   }
 
-  Widget _buildSubtitleFileCard(SubtitleFile file) {
+  Widget _buildSubtitleFileCard(SubtitleFile file) { // ignore: unused_element
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),

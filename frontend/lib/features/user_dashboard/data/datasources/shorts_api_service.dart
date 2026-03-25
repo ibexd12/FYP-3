@@ -106,7 +106,7 @@ class ShortsApiService {
       // Debug print removed
 
       final options = await _getAuthHeaders();
-      final response = await _dio.post(
+      await _dio.post(
         '/api/UserContent/comment',
         data: {'videoId': videoId, 'text': text},
         options: options,

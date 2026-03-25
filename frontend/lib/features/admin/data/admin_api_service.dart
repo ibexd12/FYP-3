@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import '../../admin_dashboard/data/models/user_list_response.dart';
 import '../../admin_dashboard/data/models/analytics_overview.dart';
@@ -5,6 +7,7 @@ import '../../admin_dashboard/data/models/content_list_response.dart';
 import '../../admin_dashboard/data/models/report_list_response.dart';
 import '../../admin_dashboard/data/models/system_logs_response.dart';
 import '../../admin_dashboard/data/models/peer_logs_response.dart';
+import '../../admin_dashboard/data/models/persistent_peer_logs_response.dart';
 import '../../admin_dashboard/data/models/campus_list_response.dart';
 import '../../admin_dashboard/data/models/user_stats.dart';
 import '../../admin_dashboard/data/models/content_stats.dart';
@@ -79,7 +82,7 @@ class AdminApiService {
       // Extract the nested 'data' field from the ApiResponse wrapper
       final responseData = response.data['data'] as Map<String, dynamic>;
       return UserListResponse.fromJson(responseData);
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Debug print removed
       // Debug print removed
       // Debug print removed
@@ -194,14 +197,14 @@ class AdminApiService {
         '/admin/analytics/overview',
         options: await _getAuthHeaders(),
       );
-      
+
       // Debug print removed
-      
+
       // Extract the nested 'data' field from the ApiResponse wrapper
       if (response.data['data'] == null) {
         throw Exception('Analytics data is null. Response: ${response.data}');
       }
-      
+
       final responseData = response.data['data'] as Map<String, dynamic>;
       return AnalyticsOverview.fromJson(responseData);
     } catch (e) {
@@ -254,9 +257,14 @@ class AdminApiService {
         options: await _getAuthHeaders(),
       );
       final data = response.data['data'] as Map<String, dynamic>;
-      final totalVideos = (data['TotalVideos'] ?? data['totalVideos'] ?? data['total']) as int? ?? 0;
-      final totalViews = (data['TotalViews'] ?? data['totalViews']) as int? ?? 0;
-      final totalLikes = (data['TotalLikes'] ?? data['totalLikes']) as int? ?? 0;
+      final totalVideos =
+          (data['TotalVideos'] ?? data['totalVideos'] ?? data['total'])
+              as int? ??
+          0;
+      final totalViews =
+          (data['TotalViews'] ?? data['totalViews']) as int? ?? 0;
+      final totalLikes =
+          (data['TotalLikes'] ?? data['totalLikes']) as int? ?? 0;
       final avgViews = data['averageViewsPerContent'] is num
           ? (data['averageViewsPerContent'] as num).toDouble()
           : (totalVideos > 0 ? totalViews / totalVideos : 0.0);
@@ -309,11 +317,19 @@ class AdminApiService {
           ? wrapper['data'] as Map<String, dynamic>
           : wrapper as Map<String, dynamic>;
 
-      final items = (data['Items'] ?? data['items'] ?? data['content']) as List<dynamic>? ?? const [];
-      final total = (data['TotalCount'] ?? data['total'] ?? items.length) as int;
+      final items =
+          (data['Items'] ?? data['items'] ?? data['content'])
+              as List<dynamic>? ??
+          const [];
+      final total =
+          (data['TotalCount'] ?? data['total'] ?? items.length) as int;
       final currentPage = (data['Page'] ?? data['page'] ?? page) as int;
       final size = (data['PageSize'] ?? data['pageSize'] ?? pageSize) as int;
-      final pages = (data['TotalPages'] ?? data['totalPages'] ?? ((total + size - 1) ~/ size)) as int;
+      final pages =
+          (data['TotalPages'] ??
+                  data['totalPages'] ??
+                  ((total + size - 1) ~/ size))
+              as int;
 
       return ContentListResponse(
         content: items
@@ -531,6 +547,75 @@ class AdminApiService {
     }
   }
 
+  Future<PersistentActivePeersResponse> getPersistentActivePeers() async {
+    try {
+      final response = await _dio.get(
+        '/peerlog/persistent/active',
+        options: await _getAuthHeaders(),
+      );
+      return PersistentActivePeersResponse.fromJson(
+        _normalizeJson(response.data),
+      );
+    } catch (e) {
+      throw _handleError(e, 'Failed to fetch persistent active peers');
+    }
+  }
+
+  Future<PersistentPeerLogsResponse> getPersistentPeerLogs({
+    DateTime? date,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/peerlog/persistent/logs',
+        queryParameters: {if (date != null) 'date': date.toIso8601String()},
+        options: await _getAuthHeaders(),
+      );
+      return PersistentPeerLogsResponse.fromJson(_normalizeJson(response.data));
+    } catch (e) {
+      throw _handleError(e, 'Failed to fetch persistent peer logs');
+    }
+  }
+
+  Future<PersistentPeerLogsResponse> getPersistentPeerLogsRange({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/peerlog/persistent/logs/range',
+        queryParameters: {
+          'startDate': startDate.toIso8601String(),
+          'endDate': endDate.toIso8601String(),
+        },
+        options: await _getAuthHeaders(),
+      );
+      return PersistentPeerLogsResponse.fromJson(_normalizeJson(response.data));
+    } catch (e) {
+      throw _handleError(e, 'Failed to fetch persistent peer logs range');
+    }
+  }
+
+  Future<PersistentPeerStatsResponse> getPersistentPeerStats({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/peerlog/persistent/stats',
+        queryParameters: {
+          if (startDate != null) 'startDate': startDate.toIso8601String(),
+          if (endDate != null) 'endDate': endDate.toIso8601String(),
+        },
+        options: await _getAuthHeaders(),
+      );
+      return PersistentPeerStatsResponse.fromJson(
+        _normalizeJson(response.data),
+      );
+    } catch (e) {
+      throw _handleError(e, 'Failed to fetch persistent peer stats');
+    }
+  }
+
   /// Get user activity logs
   Future<SystemLogsResponse> getUserActivityLogs({
     String? userId,
@@ -655,6 +740,28 @@ class AdminApiService {
   }
 
   // ==================== ERROR HANDLING ====================
+
+  Map<String, dynamic> _normalizeJson(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+
+    if (data is Map) {
+      return data.map((key, value) => MapEntry(key.toString(), value));
+    }
+
+    if (data is String) {
+      final decoded = jsonDecode(data);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(key.toString(), value));
+      }
+    }
+
+    return <String, dynamic>{};
+  }
 
   /// Handle API errors and return user-friendly messages
   Exception _handleError(dynamic error, String defaultMessage) {

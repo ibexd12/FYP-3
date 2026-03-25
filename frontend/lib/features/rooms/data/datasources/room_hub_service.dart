@@ -74,7 +74,9 @@ class RoomHubService {
   
   String? _currentRoomId;
   String? _currentUserId;
+  // ignore: unused_field
   String? _currentUserName;
+  // ignore: unused_field
   bool _currentIsHost = false;
 
   // Health check timer removed
@@ -145,6 +147,11 @@ class RoomHubService {
     print('🔗 SignalR: ReceiveWebRTCAnswer handler registered');
     _hubConnection!.on('ReceiveICECandidate', _handleICECandidate);
     _hubConnection!.on('VideoStateRequested', _handleVideoStateRequested);
+    // NEW: Synchronized playback events
+    _hubConnection!.on('HostPlaybackState', _handleHostPlaybackState);
+    _hubConnection!.on('SeekApproved', _handleSeekApproved);
+    _hubConnection!.on('SeekDenied', _handleSeekDenied);
+    _hubConnection!.on('MemberSeekRequest', _handleMemberSeekRequest);
     print('🔗 SignalR: All event handlers registered');
 
     // Handle connection events - MINIMAL HANDLING TO PREVENT LOOPS
@@ -444,6 +451,63 @@ class RoomHubService {
     }
   }
 
+  /// NEW: Host broadcasts playback state with buffer info (Module 6.3: Synchronized P2P)
+  Future<void> broadcastPlaybackState({
+    required String roomId,
+    required double currentTime,
+    required double bufferEnd,
+    required bool isPlaying,
+    required double playbackRate,
+  }) async {
+    if (!_isConnected) {
+      print('❌ SignalR: Cannot broadcast playback state - not connected');
+      return;
+    }
+    try {
+      await _hubConnection!.invoke('BroadcastPlaybackState',
+          args: [roomId, currentTime, bufferEnd, isPlaying, playbackRate]);
+    } catch (e) {
+      print('❌ SignalR: BroadcastPlaybackState failed: $e');
+    }
+  }
+
+  /// NEW: Member requests seek approval from host
+  Future<void> requestSeek(String roomId, double targetTime) async {
+    if (!_isConnected) {
+      print('❌ SignalR: Cannot request seek - not connected');
+      return;
+    }
+    try {
+      print('📤 SignalR: Requesting seek to ${targetTime.toStringAsFixed(1)}s');
+      await _hubConnection!.invoke('RequestSeek', args: [roomId, targetTime]);
+    } catch (e) {
+      print('❌ SignalR: RequestSeek failed: $e');
+    }
+  }
+
+  /// NEW: Host responds to member seek request
+  Future<void> respondToSeekRequest({
+    required String roomId,
+    required String memberConnectionId,
+    required bool approved,
+    required double targetTime,
+    String? reason,
+  }) async {
+    if (!_isConnected) return;
+    try {
+      await _hubConnection!.invoke('RespondToSeekRequest',
+          args: [roomId, memberConnectionId, approved, targetTime, reason ?? '']);
+    } catch (e) {
+      print('❌ SignalR: RespondToSeekRequest failed: $e');
+    }
+  }
+
+  // NEW: Callbacks for synchronized playback
+  Function(Map<String, dynamic>)? onHostPlaybackState;
+  Function(Map<String, dynamic>)? onSeekApproved;
+  Function(Map<String, dynamic>)? onSeekDenied;
+  Function(Map<String, dynamic>)? onMemberSeekRequest;
+
   Future<void> requestVideoState(String roomId) async {
     if (!_isConnected) {
       print('❌ SignalR: Cannot request video state - not connected');
@@ -651,6 +715,44 @@ class RoomHubService {
       print('✅ Audio track selection synced successfully');
     } catch (e) {
       print('❌ Failed to sync audio track selection: $e');
+    }
+  }
+
+  // Alias for backward compatibility
+  Future<void> sendAudioTrackChange(String roomId, String audioTrackId) async {
+    await syncAudioTrackSelection(roomId, audioTrackId, 'unknown');
+  }
+
+  // NEW: Synchronized playback event handlers
+  void _handleHostPlaybackState(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('📥 Received HostPlaybackState: $data');
+      onHostPlaybackState?.call(data);
+    }
+  }
+
+  void _handleSeekApproved(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('✅ Received SeekApproved: $data');
+      onSeekApproved?.call(data);
+    }
+  }
+
+  void _handleSeekDenied(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('❌ Received SeekDenied: $data');
+      onSeekDenied?.call(data);
+    }
+  }
+
+  void _handleMemberSeekRequest(List<Object?>? args) {
+    if (args != null && args.isNotEmpty) {
+      final data = args[0] as Map<String, dynamic>;
+      print('📥 Received MemberSeekRequest: $data');
+      onMemberSeekRequest?.call(data);
     }
   }
 

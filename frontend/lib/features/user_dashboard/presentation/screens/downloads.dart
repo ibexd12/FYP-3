@@ -85,7 +85,7 @@ class DownloadsScreen extends StatelessWidget {
     // Dummy data for demonstration
     final double usedStorage = 0.0;
     final double totalStorage = 50.0;
-    final int downloadedItems = 0;
+
     
     return Container(
       color: isDarkMode ? const Color(0xFF181818) : Colors.white,

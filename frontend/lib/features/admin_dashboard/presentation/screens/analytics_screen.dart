@@ -91,7 +91,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           _isLoading = false;
         });
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Debug print removed
       // Debug print removed
 

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -15,7 +14,7 @@ class Env {
   // FALLBACK IP: Used only if backend is unreachable
   // The app will automatically fetch the IP from backend on startup
   // Set this to your backend PC's IP as a fallback
-  static const String? fallbackIp = '10.120.137.214';
+  static const String? fallbackIp = '192.168.18.150';
 
   // Cache for the detected IP address
   static String? _cachedBackendIp;

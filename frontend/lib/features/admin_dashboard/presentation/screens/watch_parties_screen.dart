@@ -269,7 +269,7 @@ class _WatchPartiesScreenState extends State<WatchPartiesScreen> {
     );
   }
 
-  Widget _buildCreatePartyButton() {
+  Widget _buildCreatePartyButton() { // ignore: unused_element
     return const SizedBox.shrink();
   }
 
@@ -630,7 +630,7 @@ class _WatchPartiesScreenState extends State<WatchPartiesScreen> {
               children: _membersByRoom[party.id]!
                   .take(6)
                   .map<Widget>((m) {
-                    final rm = m as RoomMember;
+                    final rm = m as RoomMember?;
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
@@ -638,7 +638,7 @@ class _WatchPartiesScreenState extends State<WatchPartiesScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        rm.userName,
+                        rm?.userName ?? 'Unknown',
                         style: TextStyle(
                           color: _isDarkMode ? Colors.grey[200] : Colors.grey[700],
                           fontSize: 10,

@@ -38,6 +38,13 @@ class AuthNotifier extends StateNotifier<bool> {
     // Note: The TokenLifecycleService in ApiClient will handle session expiry
     // and call the onSessionExpired callback which logs the user out
   }
+
+  bool _isInvalidCredentialError(Object error) {
+    final raw = error.toString().toLowerCase();
+    return raw.contains('invalid email or password') ||
+        raw.contains('unauthorized') ||
+        raw.contains('401');
+  }
   
   /// Handle automatic session expiry (called by TokenLifecycleService)
   Future<void> handleSessionExpiry() async {
@@ -174,6 +181,9 @@ class AuthNotifier extends StateNotifier<bool> {
       }
     } catch (e) {
       AppLogger.error('AuthProvider: Login error: $e', 'Auth', e);
+      if (_isInvalidCredentialError(e)) {
+        throw Exception('Email or password is wrong');
+      }
       rethrow;
     }
   }

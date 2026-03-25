@@ -84,16 +84,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final uploadedUrl = await apiService.uploadProfilePicture(File(image.path));
         
         // Update profile with the new image URL using the real API
-        final deviceInfo = DeviceInfoPlugin();
-        String deviceName = '';
-        String androidVersion = '';
-        String userAgent = '';
-        
         if (Platform.isAndroid) {
-          final androidInfo = await deviceInfo.androidInfo;
-          deviceName = '${androidInfo.manufacturer} ${androidInfo.model}';
-          androidVersion = 'Android ${androidInfo.version.release}';
-          userAgent = 'SwiftShare/1.0.0 (Android ${androidInfo.version.release}; $deviceName) Flutter/3.8.1';
+          // Device info available but not currently used in implementation
         }
         
         final success = await apiService.updateAvatarUrl(uploadedUrl);

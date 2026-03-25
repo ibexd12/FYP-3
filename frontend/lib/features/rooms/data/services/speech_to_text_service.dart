@@ -1,5 +1,3 @@
-// ignore: depend_on_referenced_packages
-import 'package:speech_to_text/speech_to_text.dart';
 import 'package:logging/logging.dart';
 import '../models/srt_subtitle.dart';
 import 'speech_recognition_initializer.dart';
@@ -17,7 +15,6 @@ class SpeechToTextService {
   final _initializer = SpeechRecognitionInitializer();
   
   bool _isProcessing = false;
-  static const double _confidenceThreshold = 0.5; // 50% confidence minimum
 
   bool get isProcessing => _isProcessing;
 

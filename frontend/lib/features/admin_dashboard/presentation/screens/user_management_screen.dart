@@ -71,12 +71,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       _adminApi = AdminApiService(dio, authService);
 
       // Debug print removed
-      final token = await authService.getAccessToken();
+      await authService.getAccessToken();
       // Debug print removed
 
       // Load initial data
       await Future.wait([_loadUsers(), _loadUserStats()]);
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Debug print removed
       // Debug print removed
 
@@ -116,7 +116,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           _isLoading = false;
         });
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Debug print removed
       // Debug print removed
 

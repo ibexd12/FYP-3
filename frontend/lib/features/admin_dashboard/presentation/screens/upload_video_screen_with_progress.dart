@@ -253,7 +253,7 @@ class _UploadVideoScreenWithProgressState extends State<UploadVideoScreenWithPro
     }
   }
 
-  void _handleProgressUpdate(Map<String, dynamic> data) {
+  void _handleProgressUpdate(Map<String, dynamic> data) { // ignore: unused_element
     final stage = data['stage'] as String?;
     final message = data['message'] as String?;
     final percentage = (data['percentage'] as num?)?.toDouble() ?? 0.0;

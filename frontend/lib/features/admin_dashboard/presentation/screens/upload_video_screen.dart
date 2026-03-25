@@ -132,7 +132,7 @@ class _UploadVideoScreenState extends State<UploadVideoScreen> {
 
       // Debug print removed
 
-      final baseUrl = Env.fallbackIp ?? '192.168.18.83';
+      final baseUrl = Env.fallbackIp ?? '192.168.18.150';
       final uploadUrl = 'http://$baseUrl:5209/api/file';
       
       // Debug print removed

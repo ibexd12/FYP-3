@@ -18,12 +18,16 @@ class SimpleVideoPlayerScreen extends StatefulWidget {
   final String videoId;
   final String title;
   final String videoUrl;
+  final VoidCallback? onVideoEnded; // NEW: Callback for auto-play next
+  final int? introEndSeconds; // NEW: Skip intro feature (e.g., 90 seconds)
 
   const SimpleVideoPlayerScreen({
     super.key,
     required this.videoId,
     required this.title,
     required this.videoUrl,
+    this.onVideoEnded, // NEW
+    this.introEndSeconds, // NEW
   });
 
   @override
@@ -60,6 +64,7 @@ class _SimpleVideoPlayerScreenState extends State<SimpleVideoPlayerScreen> {
   bool _isDownloaded = false;
   bool _isDownloading = false;
   int _downloadProgress = 0;
+  bool _showSkipIntroButton = false; // NEW: Show skip intro button
 
   @override
   void initState() {
@@ -100,6 +105,7 @@ class _SimpleVideoPlayerScreenState extends State<SimpleVideoPlayerScreen> {
 
       await _videoPlayerController.initialize();
       _videoPlayerController.addListener(_onVideoTick);
+      _videoPlayerController.addListener(_onVideoPositionChanged); // NEW: For skip intro and auto-play
       
       _chewieController = ChewieController(
         videoPlayerController: _videoPlayerController,
@@ -187,7 +193,7 @@ class _SimpleVideoPlayerScreenState extends State<SimpleVideoPlayerScreen> {
       final subs = await service.getSubtitlesByVideoId(widget.videoId);
       if (!mounted) return;
       setState(() {
-        _availableSubtitles = subs.map((e) => e as app_sub.Subtitle).toList();
+        _availableSubtitles = subs.toList();
       });
       if (_availableSubtitles.isNotEmpty) {
         final def = _availableSubtitles.firstWhere((s) => s.isDefault, orElse: () => _availableSubtitles.first);
@@ -312,6 +318,47 @@ class _SimpleVideoPlayerScreenState extends State<SimpleVideoPlayerScreen> {
     if (text != _currentSubtitleText) {
       setState(() {
         _currentSubtitleText = text;
+      });
+    }
+  }
+
+  /// NEW: Monitor video position for skip intro button and auto-play next
+  void _onVideoPositionChanged() {
+    if (!mounted) return;
+
+    final position = _videoPlayerController.value.position;
+    final duration = _videoPlayerController.value.duration;
+
+    // Show skip intro button during intro period
+    if (widget.introEndSeconds != null) {
+      final shouldShow = position.inSeconds < widget.introEndSeconds! && 
+                        position.inSeconds > 3; // Show after 3 seconds
+      if (shouldShow != _showSkipIntroButton) {
+        setState(() {
+          _showSkipIntroButton = shouldShow;
+        });
+      }
+    }
+
+    // Auto-play next when video ends
+    if (position >= duration && duration.inSeconds > 0) {
+      if (widget.onVideoEnded != null) {
+        // Delay slightly to ensure video fully ended
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (mounted) {
+            widget.onVideoEnded!();
+          }
+        });
+      }
+    }
+  }
+
+  /// NEW: Skip intro functionality
+  void _skipIntro() {
+    if (widget.introEndSeconds != null) {
+      _videoPlayerController.seekTo(Duration(seconds: widget.introEndSeconds!));
+      setState(() {
+        _showSkipIntroButton = false;
       });
     }
   }
@@ -514,6 +561,7 @@ class _SimpleVideoPlayerScreenState extends State<SimpleVideoPlayerScreen> {
     print('🧹 Video Player: Disposing...');
     
     _videoPlayerController.removeListener(_onVideoTick);
+    _videoPlayerController.removeListener(_onVideoPositionChanged); // NEW
     _videoPlayerController.dispose();
     _chewieController?.dispose();
     
@@ -779,6 +827,27 @@ class _SimpleVideoPlayerScreenState extends State<SimpleVideoPlayerScreen> {
                         : Chewie(controller: _chewieController!))
                     : const SizedBox.shrink(),
           ),
+          
+          // NEW: Skip Intro Button
+          if (_showSkipIntroButton && !_isLoading && _error == null)
+            Positioned(
+              bottom: 80,
+              right: 16,
+              child: ElevatedButton.icon(
+                onPressed: _skipIntro,
+                icon: const Icon(Icons.fast_forward, size: 18),
+                label: const Text('Skip Intro'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.black.withOpacity(0.7),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ),
+          
           Positioned(
             top: 12,
             right: 12,
@@ -822,7 +891,7 @@ class _SimpleVideoPlayerScreenState extends State<SimpleVideoPlayerScreen> {
                                 final subtitleService = SubtitleApiService();
                                 final metas = await subtitleService.getSubtitlesByVideoId(widget.videoId);
                                 if (metas.isNotEmpty) {
-                                  final def = metas.firstWhere((s) => (s as app_sub.Subtitle).isDefault, orElse: () => metas.first) as app_sub.Subtitle;
+                                  final def = metas.firstWhere((s) => s.isDefault, orElse: () => metas.first);
                                   final raw = await subtitleService.downloadSubtitle(def.id);
                                   await OfflineMediaService().saveSubtitle(id: widget.videoId, format: def.format, content: raw);
                                 }

@@ -7,6 +7,7 @@ import 'webrtc_service.dart';
 /// P2P Chunk Manager
 /// Manages video chunk distribution between peers (BitTorrent-style)
 /// Implements Module 6.3: P2P Streaming with chunk sharing
+/// Integrates Module 6.14: Peer Log Manager for activity tracking
 class P2PChunkManager {
   final String videoUrl;
   final String roomId;
@@ -27,6 +28,8 @@ class P2PChunkManager {
   
   // Peer tracking (Module 6.14: Peer Log Manager)
   final Map<String, Set<int>> _peerChunks = {}; // Which peer has which chunks
+  final Map<String, int> _peerBytesTransferred = {}; // Track bytes per peer for logging
+  final Map<String, DateTime> _peerConnectTimes = {}; // Track connection times for logging
   
   // Download queue
   final Queue<int> _downloadQueue = Queue<int>();
@@ -42,6 +45,10 @@ class P2PChunkManager {
   Function(double progress)? onDownloadProgress;
   Function(Map<String, dynamic> stats)? onStatsUpdate;
   Function(String peerId, Set<int> chunks)? onPeerChunksUpdated;
+  
+  // Module 6.14: Peer logging callbacks for persistent storage
+  Function(String peerId, String peerName, String? ipAddress)? onPeerLogged;
+  Function(String fromPeerId, String toPeerId, int chunkIndex, int chunkSize, int durationMs)? onChunkTransferLogged;
   
   P2PChunkManager({
     required this.videoUrl,
@@ -327,10 +334,44 @@ class P2PChunkManager {
     print('📊 Peer $peerId has ${chunks.length} chunks available');
   }
   
+  /// Register peer connection (Module 6.14: Peer Logging)
+  void registerPeerConnection(String peerId, String peerName, String? ipAddress) {
+    _peerConnectTimes[peerId] = DateTime.now();
+    _peerBytesTransferred[peerId] = 0;
+    
+    // Call logging callback to persist peer connection
+    onPeerLogged?.call(peerId, peerName, ipAddress);
+    
+    print('🔗 [P2P LOG] Peer connected: $peerId ($peerName) from $ipAddress');
+  }
+  
+  /// Log chunk transfer between peers (Module 6.14: Peer Logging)
+  void logChunkTransfer(String fromPeerId, String toPeerId, int chunkIndex, int chunkSize, int durationMs) {
+    // Update transfer statistics
+    _peerBytesTransferred[fromPeerId] = (_peerBytesTransferred[fromPeerId] ?? 0) + chunkSize;
+    _bytesFromPeers += chunkSize;
+    
+    // Call logging callback to persist transfer
+    onChunkTransferLogged?.call(fromPeerId, toPeerId, chunkIndex, chunkSize, durationMs);
+    
+    print('📦 [P2P LOG] Chunk transfer: $fromPeerId → $toPeerId, Index: $chunkIndex, Size: ${chunkSize ~/ 1024}KB, Duration: ${durationMs}ms');
+  }
+  
   /// Remove peer when they disconnect
   void removePeer(String peerId) {
     _peerChunks.remove(peerId);
-    print('❌ Removed peer $peerId from chunk tracker');
+    
+    // Log final statistics
+    if (_peerBytesTransferred.containsKey(peerId)) {
+      final totalBytes = _peerBytesTransferred[peerId] ?? 0;
+      final connectionDuration = _peerConnectTimes[peerId] != null
+          ? DateTime.now().difference(_peerConnectTimes[peerId]!).inSeconds
+          : 0;
+      print('🔌 [P2P LOG] Peer disconnected: $peerId (${totalBytes ~/ 1024}KB transferred in ${connectionDuration}s)');
+    }
+    
+    _peerBytesTransferred.remove(peerId);
+    _peerConnectTimes.remove(peerId);
   }
   
   /// Get chunk data (for sharing with other peers)

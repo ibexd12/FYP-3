@@ -28,7 +28,7 @@ class _VideoHLSStatusCardState extends State<VideoHLSStatusCard> {
   @override
   void initState() {
     super.initState();
-    _hlsService = HLSApiService(baseUrl: 'http://10.120.142.1:5209');
+    _hlsService = HLSApiService(baseUrl: 'http://192.168.18.150:5209');
     _loadStatus();
   }
 

@@ -31,12 +31,13 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
 
   // Real data from database
   List<ContentItem> _contentItems = [];
-  ContentStats? _contentStats;
-  bool _isLoading = true;
-  bool _isLoadingStats = true;
   int _currentPage = 1;
-  // int _totalPages = 1; // Unused
-  // int _totalContent = 0; // Unused
+  // ignore: unused_field
+  bool _isLoading = false;
+  // ignore: unused_field
+  bool _isLoadingStats = false;
+  // ignore: unused_field
+  ContentStats? _contentStats;
 
   @override
   void initState() {
@@ -64,7 +65,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
 
       // Load initial data
       await Future.wait([_loadContent(), _loadContentStats()]);
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Debug print removed
       // Debug print removed
       if (mounted) {
@@ -103,7 +104,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
           _isLoading = false;
         });
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       // Debug print removed
       // Debug print removed
 
@@ -739,7 +740,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
     );
   }
 
-  void _showAddContentDialog() {
+  void _showAddContentDialog() { // ignore: unused_element
     showDialog(
       context: context,
       builder: (context) => AlertDialog(

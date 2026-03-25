@@ -3,16 +3,19 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'content_hub_service.dart';
 import 'content_webrtc_service.dart';
 import 'content_p2p_manager.dart';
+import 'network_change_service.dart';
 
 /// Content Peer Tracker
 /// Manages peer discovery and WebRTC connections for content-based P2P
 /// Coordinates between ContentHubService, ContentWebRTCService, and ContentP2PManager
+/// Supports network mobility with automatic reconnection
 class ContentPeerTracker {
   final String videoId;
   final String userId;
   final ContentHubService hubService;
   final ContentWebRTCService webrtcService;
   final ContentP2PManager p2pManager;
+  final NetworkChangeService? networkChangeService;
   
   // Peer tracking
   final Map<String, Map<String, dynamic>> _peers = {};
@@ -32,6 +35,7 @@ class ContentPeerTracker {
     required this.hubService,
     required this.webrtcService,
     required this.p2pManager,
+    this.networkChangeService,
   });
   
   /// Initialize peer tracker
@@ -40,6 +44,14 @@ class ContentPeerTracker {
       print('👥 Content Peer Tracker: Initializing for video $videoId');
       print('👥 Content Peer Tracker: User ID: $userId');
       print('👥 Content Peer Tracker: Hub connected: ${hubService.isConnected}');
+      
+      // Setup network change detection
+      if (networkChangeService != null) {
+        print('👥 Content Peer Tracker: Setting up network change detection...');
+        networkChangeService!.onNetworkReconnected = _handleNetworkReconnection;
+        networkChangeService!.onNetworkDisconnected = _handleNetworkDisconnection;
+        print('✅ Content Peer Tracker: Network change detection ready');
+      }
       
       // Setup SignalR event listeners FIRST
       print('👥 Content Peer Tracker: Setting up SignalR listeners...');
@@ -71,6 +83,42 @@ class ContentPeerTracker {
       print('❌ Stack trace: $stackTrace');
       rethrow;
     }
+  }
+  
+  /// Handle network reconnection (WiFi ↔ Mobile, etc.)
+  Future<void> _handleNetworkReconnection() async {
+    print('🔄 Content Peer Tracker: Network reconnected!');
+    print('🔄 Network type: ${networkChangeService?.connectivityType}');
+    
+    try {
+      // Call ResumeVideo to update connection ID and get updated peer list
+      print('🔄 Content Peer Tracker: Calling ResumeVideo...');
+      await hubService.resumeVideo(videoId, userId);
+      print('✅ Content Peer Tracker: ResumeVideo completed');
+      
+      // Wait for updated peer list
+      await Future.delayed(const Duration(milliseconds: 500));
+      
+      // Reconnect to all peers with new network
+      print('🔄 Content Peer Tracker: Reconnecting to ${_peers.length} peers...');
+      for (final peerId in _peers.keys.toList()) {
+        if (peerId != userId) {
+          print('🔄 Reconnecting to peer $peerId...');
+          await _connectToPeer(peerId);
+        }
+      }
+      
+      print('✅ Content Peer Tracker: Network reconnection complete');
+    } catch (e) {
+      print('❌ Content Peer Tracker: Network reconnection failed: $e');
+    }
+  }
+  
+  /// Handle network disconnection
+  void _handleNetworkDisconnection() {
+    print('⚠️ Content Peer Tracker: Network disconnected!');
+    print('⚠️ P2P will be unavailable until reconnection');
+    // Don't close connections yet - wait for reconnection
   }
   
   /// Setup SignalR event listeners
@@ -123,6 +171,27 @@ class ContentPeerTracker {
           p2pManager.removePeer(peerId);
           webrtcService.closePeerConnection(peerId);
           _notifyPeerCountChanged();
+        }
+      }),
+    );
+    
+    // Peer reconnected (after network change)
+    _subscriptions.add(
+      hubService.peerReconnected.listen((data) {
+        final peerId = (data['userId'] ?? data['UserId']) as String;
+        final connectionId = (data['connectionId'] ?? data['ConnectionId']) as String;
+        
+        if (peerId != userId) {
+          print('🔄 Peer reconnected: $peerId (new connectionId: $connectionId)');
+          
+          // Update peer connection info
+          if (_peers.containsKey(peerId)) {
+            _peers[peerId]!['connectionId'] = connectionId;
+            print('✅ Updated connection ID for peer $peerId');
+            
+            // Re-establish WebRTC connection
+            _connectToPeer(peerId);
+          }
         }
       }),
     );

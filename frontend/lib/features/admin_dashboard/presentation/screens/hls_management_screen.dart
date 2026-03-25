@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import '../../../rooms/data/datasources/hls_api_service.dart';
-import '../../../rooms/data/models/hls_video_info.dart';
 
 /// Admin screen for HLS transcoding management
 class HLSManagementScreen extends StatefulWidget {
@@ -32,7 +31,7 @@ class _HLSManagementScreenState extends State<HLSManagementScreen>
   @override
   void initState() {
     super.initState();
-    _hlsService = HLSApiService(baseUrl: 'http://10.120.142.1:5209');
+    _hlsService = HLSApiService(baseUrl: 'http://192.168.18.150:5209');
     _tabController = TabController(length: 3, vsync: this);
 
     _loadData();
@@ -416,7 +415,7 @@ class _HLSManagementScreenState extends State<HLSManagementScreen>
                 ),
                 const SizedBox(height: 16),
                 _buildInfoRow('Auto-refresh', 'Every 10 seconds'),
-                _buildInfoRow('Backend URL', 'http://10.120.142.1:5209'),
+                _buildInfoRow('Backend URL', 'http://192.168.18.150:5209'),
                 _buildInfoRow('HLS Output', '/wwwroot/hls/'),
               ],
             ),

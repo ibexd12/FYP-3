@@ -29,14 +29,30 @@ class TrendingContentModel {
     String rawVideoUrl = (json['videoUrl'] ?? json['url'] ?? '').toString().trim();
     rawVideoUrl = rawVideoUrl.replaceAll('`', '').trim();
     String fullVideoUrl = rawVideoUrl;
-    
-    // If videoUrl is a relative path (starts with 'uploads/'), prepend base URL
+
     if (rawVideoUrl.isNotEmpty && !rawVideoUrl.startsWith('http')) {
-      fullVideoUrl = '${Env.baseUrl}/$rawVideoUrl';
-      // Debug print removed
-      // Debug print removed
-      // Debug print removed
-      // Debug print removed
+      final path = rawVideoUrl.startsWith('/') ? rawVideoUrl : '/$rawVideoUrl';
+      fullVideoUrl = '${Env.baseUrl}$path';
+    } else if (rawVideoUrl.startsWith('http')) {
+      try {
+        final uri = Uri.parse(rawVideoUrl);
+        final host = uri.host.toLowerCase();
+        final needsLoopbackRewrite =
+            host == 'localhost' ||
+            host == '127.0.0.1' ||
+            host == '0.0.0.0' ||
+            host == '::1';
+
+        // Only rewrite loopback URLs. If backend already returns a reachable LAN URL,
+        // keep it as-is to avoid forcing stale cached base URLs.
+        if (needsLoopbackRewrite) {
+          final pathAndQuery =
+              uri.path + (uri.hasQuery ? '?${uri.query}' : '');
+          fullVideoUrl = '${Env.baseUrl}$pathAndQuery';
+        }
+      } catch (_) {
+        // Keep original URL if parsing fails.
+      }
     }
 
     final isShortRaw = json['isShort'] ?? json['IsShort'];
